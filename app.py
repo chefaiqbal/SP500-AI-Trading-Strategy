@@ -48,7 +48,7 @@ except FileNotFoundError:
 
 # Sidebar
 st.sidebar.title("Navigation")
-page = st.sidebar.radio("Go to", ["Project Overview", "Data Explorer", "Model Performance", "Strategy Results"])
+page = st.sidebar.radio("Go to", ["Project Overview", "Data Explorer", "Model Performance", "Strategy Results", "Investment Simulator"])
 
 if page == "Project Overview":
     st.title("📈 S&P 500 AI Trading Strategy")
@@ -147,3 +147,78 @@ elif page == "Strategy Results":
     
     st.subheader("Daily Returns")
     st.line_chart(strategy_res['strategy_return'])
+
+elif page == "Investment Simulator":
+    st.title("💸 Investment Simulator")
+    st.markdown("Simulate how your investment would have performed using our AI Strategy vs the S&P 500.")
+    
+    # Inputs
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        initial_investment = st.number_input("Initial Investment ($)", min_value=100, value=10000, step=100)
+    
+    # Get min/max dates from strategy results
+    min_date = strategy_res.index.min().date()
+    max_date = strategy_res.index.max().date()
+    
+    with col2:
+        start_date = st.date_input("Start Date", value=pd.to_datetime("2017-01-01").date(), min_value=min_date, max_value=max_date)
+    with col3:
+        end_date = st.date_input("End Date", value=max_date, min_value=min_date, max_value=max_date)
+        
+    if start_date >= end_date:
+        st.error("Start Date must be before End Date.")
+    else:
+        # Filter Data
+        mask = (strategy_res.index >= pd.to_datetime(start_date)) & (strategy_res.index <= pd.to_datetime(end_date))
+        sim_strategy = strategy_res.loc[mask]
+        
+        if sim_strategy.empty:
+            st.warning("No data available for the selected period.")
+        else:
+            # Calculate Strategy Growth
+            # (1 + r1) * (1 + r2) * ...
+            strategy_growth = (1 + sim_strategy['strategy_return']).cumprod()
+            
+            # Calculate S&P 500 Growth for same period
+            sp500_sorted = sp500.sort_values('Date').set_index('Date')
+            sp500_returns = sp500_sorted['Close'].pct_change().shift(-2).dropna()
+            
+            # Align indices
+            common_idx = sim_strategy.index.intersection(sp500_returns.index)
+            sim_strategy = sim_strategy.loc[common_idx]
+            sim_sp500_returns = sp500_returns.loc[common_idx]
+            
+            # Re-calculate growth on aligned data
+            strategy_growth = (1 + sim_strategy['strategy_return']).cumprod()
+            sp500_growth = (1 + sim_sp500_returns).cumprod()
+            
+            # Apply Initial Investment
+            strategy_value = strategy_growth * initial_investment
+            sp500_value = sp500_growth * initial_investment
+            
+            # Final Values
+            final_strat_val = strategy_value.iloc[-1]
+            final_sp500_val = sp500_value.iloc[-1]
+            
+            strat_profit = final_strat_val - initial_investment
+            sp500_profit = final_sp500_val - initial_investment
+            
+            strat_pct = (final_strat_val / initial_investment - 1) * 100
+            sp500_pct = (final_sp500_val / initial_investment - 1) * 100
+            
+            # Display Metrics
+            st.subheader("Results Summary")
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Final Portfolio Value", f"${final_strat_val:,.2f}", delta=f"{strat_pct:.2f}%")
+            m2.metric("Total Profit", f"${strat_profit:,.2f}")
+            m3.metric("vs S&P 500", f"${final_sp500_val:,.2f}", delta=f"{(final_strat_val - final_sp500_val):,.2f}")
+            
+            # Plot
+            st.subheader("Portfolio Value Over Time")
+            fig_sim = go.Figure()
+            fig_sim.add_trace(go.Scatter(x=strategy_value.index, y=strategy_value, name='AI Strategy', fill='tozeroy'))
+            fig_sim.add_trace(go.Scatter(x=sp500_value.index, y=sp500_value, name='S&P 500', line=dict(color='gray', dash='dash')))
+            
+            fig_sim.update_layout(yaxis_title="Portfolio Value ($)", xaxis_title="Date")
+            st.plotly_chart(fig_sim, use_container_width=True)
