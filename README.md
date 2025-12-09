@@ -55,11 +55,25 @@ project
 
 ## ⚡ Getting Started
 
-### 1. Installation
-Clone the repository and install the required dependencies:
+### 1. Environment Setup
+It is recommended to use a virtual environment to ensure a clean workspace.
 
 ```bash
+# 1. Create virtual environment
+python -m venv .venv
+
+# 2. Activate it
+# Linux/macOS:
+source .venv/bin/activate
+# Windows:
+# .venv\Scripts\activate
+
+# 3. Install dependencies
 pip install -r requirements.txt
+
+# 4. Setup Jupyter Kernel (for Notebooks)
+pip install ipykernel
+python -m ipykernel install --user --name=sp500-env --display-name "Python (S&P 500 Strategy)"
 ```
 
 ### 2. Run the Pipeline
@@ -76,6 +90,13 @@ Explore the results interactively:
 ```bash
 streamlit run app.py
 ```
+
+### 4. Run the Notebooks
+Perform Exploratory Data Analysis (EDA):
+1. Open `notebook/eda.ipynb`.
+2. Click **Select Kernel** (top right).
+3. Select **Python (S&P 500 Strategy)**.
+4. Run the cells.
 
 ---
 
