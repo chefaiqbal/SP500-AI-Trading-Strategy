@@ -138,7 +138,9 @@ elif page == "Strategy Results":
     fig_pnl.add_trace(go.Scatter(x=sp500_cum.index, y=sp500_cum, name='S&P 500'))
     
     # Add Train/Test Split Line
-    fig_pnl.add_vline(x='2017-01-01', line_dash="dash", line_color="black", annotation_text="Train/Test Split")
+    # Convert to numeric timestamp (ms) to avoid Plotly error with string/date summation in add_vline annotation
+    split_date = pd.Timestamp("2017-01-01").timestamp() * 1000
+    fig_pnl.add_vline(x=split_date, line_dash="dash", line_color="black", annotation_text="Train/Test Split")
     
     fig_pnl.update_layout(title="Cumulative Returns: Strategy vs Benchmark", xaxis_title="Date", yaxis_title="Normalized Return")
     st.plotly_chart(fig_pnl, use_container_width=True)
