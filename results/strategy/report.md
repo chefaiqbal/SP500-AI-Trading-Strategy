@@ -12,8 +12,8 @@
 ## 3. Strategy Performance
 
 ### Train Set (Pre-2017)
-- **Total Return:** 60.24%
-- **Max Drawdown:** -16.64%
+- **Total Return:** 12.84%
+- **Max Drawdown:** -16.66%
 
 ### Test Set (2017+)
 - **Total Return:** 14.56%
