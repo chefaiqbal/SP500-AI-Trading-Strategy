@@ -5,3 +5,4 @@ ta
 matplotlib
 streamlit
 plotly
+seaborn
