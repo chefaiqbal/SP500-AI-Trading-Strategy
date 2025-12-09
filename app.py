@@ -80,12 +80,29 @@ elif page == "Data Explorer":
     
     st.subheader(f"Price & Indicators for {selected_ticker}")
     
-    # Price Chart with Bollinger Bands
+    # Price Chart with Bollinger Bands (Candlestick)
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=stock_data['date'], y=stock_data['close'], name='Close Price'))
-    fig.add_trace(go.Scatter(x=stock_data['date'], y=stock_data['bb_high'], name='BB High', line=dict(dash='dash')))
-    fig.add_trace(go.Scatter(x=stock_data['date'], y=stock_data['bb_low'], name='BB Low', line=dict(dash='dash')))
-    fig.update_layout(title=f"{selected_ticker} Price & Bollinger Bands", xaxis_title="Date", yaxis_title="Price")
+    
+    # Candlestick
+    fig.add_trace(go.Candlestick(
+        x=stock_data['date'],
+        open=stock_data['open'],
+        high=stock_data['high'],
+        low=stock_data['low'],
+        close=stock_data['close'],
+        name='OHLC'
+    ))
+    
+    # Bollinger Bands
+    fig.add_trace(go.Scatter(x=stock_data['date'], y=stock_data['bb_high'], name='BB High', line=dict(color='gray', width=1, dash='dash')))
+    fig.add_trace(go.Scatter(x=stock_data['date'], y=stock_data['bb_low'], name='BB Low', line=dict(color='gray', width=1, dash='dash')))
+    
+    fig.update_layout(
+        title=f"{selected_ticker} Price & Bollinger Bands", 
+        xaxis_title="Date", 
+        yaxis_title="Price",
+        xaxis_rangeslider_visible=False
+    )
     st.plotly_chart(fig, use_container_width=True)
     
     # RSI Chart
@@ -132,10 +149,35 @@ elif page == "Strategy Results":
     strategy_cum = strategy_cum / strategy_cum.iloc[0]
     sp500_cum = sp500_cum / sp500_cum.iloc[0]
     
-    # Plot
+    # --- Risk Metrics Calculation ---
+    # Calculate Daily Returns from Cumulative
+    strat_daily_ret = strategy_cum.pct_change().dropna()
+    
+    # Annualized Volatility (assuming 252 trading days)
+    volatility = strat_daily_ret.std() * (252 ** 0.5)
+    
+    # Sharpe Ratio (assuming 0% risk-free rate for simplicity)
+    sharpe_ratio = (strat_daily_ret.mean() * 252) / volatility if volatility != 0 else 0
+    
+    # Max Drawdown
+    rolling_max = strategy_cum.cummax()
+    drawdown = (strategy_cum - rolling_max) / rolling_max
+    max_drawdown = drawdown.min()
+    
+    # Display Metrics
+    st.subheader("Key Performance Indicators")
+    kpi1, kpi2, kpi3, kpi4 = st.columns(4)
+    kpi1.metric("Total Return", f"{(strategy_cum.iloc[-1] - 1)*100:.2f}%")
+    kpi2.metric("Sharpe Ratio", f"{sharpe_ratio:.2f}")
+    kpi3.metric("Max Drawdown", f"{max_drawdown*100:.2f}%")
+    kpi4.metric("Annual Volatility", f"{volatility*100:.2f}%")
+    
+    # --- Plots ---
+    
+    # 1. Cumulative Returns
     fig_pnl = go.Figure()
-    fig_pnl.add_trace(go.Scatter(x=strategy_cum.index, y=strategy_cum, name='ML Strategy'))
-    fig_pnl.add_trace(go.Scatter(x=sp500_cum.index, y=sp500_cum, name='S&P 500'))
+    fig_pnl.add_trace(go.Scatter(x=strategy_cum.index, y=strategy_cum, name='ML Strategy', fill='tozeroy', fillcolor='rgba(0, 100, 255, 0.1)'))
+    fig_pnl.add_trace(go.Scatter(x=sp500_cum.index, y=sp500_cum, name='S&P 500', line=dict(color='gray')))
     
     # Add Train/Test Split Line
     # Convert to numeric timestamp (ms) to avoid Plotly error with string/date summation in add_vline annotation
@@ -145,8 +187,12 @@ elif page == "Strategy Results":
     fig_pnl.update_layout(title="Cumulative Returns: Strategy vs Benchmark", xaxis_title="Date", yaxis_title="Normalized Return")
     st.plotly_chart(fig_pnl, use_container_width=True)
     
-    st.subheader("Daily Returns")
-    st.line_chart(strategy_res['strategy_return'])
+    # 2. Drawdown Chart
+    st.subheader("Drawdown Analysis")
+    fig_dd = go.Figure()
+    fig_dd.add_trace(go.Scatter(x=drawdown.index, y=drawdown, name='Drawdown', fill='tozeroy', line=dict(color='red')))
+    fig_dd.update_layout(title="Strategy Drawdown Over Time", xaxis_title="Date", yaxis_title="Drawdown (%)")
+    st.plotly_chart(fig_dd, use_container_width=True)
 
 elif page == "Investment Simulator":
     st.title("💸 Investment Simulator")
