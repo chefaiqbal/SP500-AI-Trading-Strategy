@@ -3,3 +3,5 @@ numpy
 scikit-learn
 ta
 matplotlib
+streamlit
+plotly
