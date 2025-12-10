@@ -75,20 +75,37 @@ def plot_cv_indices(cv_splits, n_splits, filename):
     print(f"CV Plot saved to {filename}")
 
 def plot_metrics(metrics_df, filename):
-    """Plot metrics per fold."""
-    plt.figure(figsize=(10, 6))
+    """Plot metrics per fold (Train vs Validation)."""
+    plt.figure(figsize=(12, 6))
     
-    # Plot AUC
-    plt.bar(metrics_df['fold'], metrics_df['AUC'], color='skyblue')
+    # Separate Train and Validation
+    train_metrics = metrics_df[metrics_df['set'] == 'train']
+    val_metrics = metrics_df[metrics_df['set'] == 'validation']
+    
+    # Set width of bar
+    barWidth = 0.35
+    
+    # Set position of bar on X axis
+    r1 = np.arange(len(train_metrics))
+    r2 = [x + barWidth for x in r1]
+    
+    # Make the plot
+    plt.bar(r1, train_metrics['AUC'], color='#d9d9d9', width=barWidth, edgecolor='white', label='Train AUC')
+    plt.bar(r2, val_metrics['AUC'], color='#7f6d5f', width=barWidth, edgecolor='white', label='Validation AUC')
+    
+    # Add xticks on the middle of the group bars
+    plt.xlabel('Fold', fontweight='bold')
+    plt.xticks([r + barWidth/2 for r in range(len(train_metrics))], train_metrics['fold'])
+    
+    plt.ylabel('AUC')
+    plt.title('AUC Score per Fold (Train vs Validation)')
     plt.axhline(y=0.5, color='r', linestyle='--', label='Random Guess (0.5)')
     
-    plt.title('AUC Score per Fold')
-    plt.xlabel('Fold')
-    plt.ylabel('AUC')
-    plt.ylim(0.4, 0.6) # Zoom in around 0.5 since financial signals are weak
-    plt.legend()
-    plt.grid(axis='y', alpha=0.3)
+    # Adjust Y-axis to show detail (Train is usually high, Val is around 0.5)
+    # We'll let it auto-scale but ensure 0.5 is visible
+    plt.ylim(0.4, 1.05)
     
+    plt.legend()
     plt.savefig(filename)
     print(f"Metric Plot saved to {filename}")
 
@@ -146,26 +163,43 @@ def main():
         # Train
         model.fit(X_fold_train, y_fold_train)
         
-        # Predict
-        y_pred_proba = model.predict_proba(X_fold_val)[:, 1]
+        # Predict on Validation
+        y_pred_proba_val = model.predict_proba(X_fold_val)[:, 1]
         
-        # Store predictions
+        # Predict on Train (for metrics only)
+        y_pred_proba_train = model.predict_proba(X_fold_train)[:, 1]
+        
+        # Store predictions (Validation only for signal)
         # We need to align carefully. 
         # X_fold_val.index is (date, ticker). train_signal has the same index.
-        train_signal.loc[X_fold_val.index] = y_pred_proba
+        train_signal.loc[X_fold_val.index] = y_pred_proba_val
         
-        # Metrics
-        auc = roc_auc_score(y_fold_val, y_pred_proba)
-        acc = accuracy_score(y_fold_val, (y_pred_proba > 0.5).astype(int))
-        ll = log_loss(y_fold_val, y_pred_proba)
+        # Metrics - Validation
+        auc_val = roc_auc_score(y_fold_val, y_pred_proba_val)
+        acc_val = accuracy_score(y_fold_val, (y_pred_proba_val > 0.5).astype(int))
+        ll_val = log_loss(y_fold_val, y_pred_proba_val)
         
-        print(f"Fold {fold}: AUC={auc:.4f}, Acc={acc:.4f}")
+        # Metrics - Train
+        auc_train = roc_auc_score(y_fold_train, y_pred_proba_train)
+        acc_train = accuracy_score(y_fold_train, (y_pred_proba_train > 0.5).astype(int))
+        ll_train = log_loss(y_fold_train, y_pred_proba_train)
+        
+        print(f"Fold {fold}: Val AUC={auc_val:.4f}, Train AUC={auc_train:.4f}")
         
         metrics.append({
             'fold': fold,
-            'AUC': auc,
-            'Accuracy': acc,
-            'LogLoss': ll
+            'set': 'validation',
+            'AUC': auc_val,
+            'Accuracy': acc_val,
+            'LogLoss': ll_val
+        })
+        
+        metrics.append({
+            'fold': fold,
+            'set': 'train',
+            'AUC': auc_train,
+            'Accuracy': acc_train,
+            'LogLoss': ll_train
         })
         
         # Feature Importance
